@@ -1466,6 +1466,8 @@ function flash(btn, txt) { const t = btn.textContent; btn.textContent = txt; set
 async function checkServer() {
   const el = $('serverState');
   try {
+    // el servidor local siempre usa un puerto (p. ej. :5190); la web publicada no, así que ni lo consulta
+    if (!location.port) throw new Error('en línea');
     const r = await (await fetch('/api/info')).json();
     el.className = 'estado ok';
     el.textContent = r.ips.length ? `En tu WiFi: ${r.ips[0]}:${r.port}` : 'Servidor activo (sin WiFi)';
