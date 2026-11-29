@@ -130,6 +130,7 @@
           <label class="switch"><input type="checkbox" id="grad"><span></span>Degradado en puntos</label>
           <label class="switch"><input type="checkbox" id="frame" checked><span></span>Marco con texto</label>
           <label class="switch"><input type="checkbox" id="deco" checked><span></span>Decoraciones</label>
+          <label class="switch"><input type="checkbox" id="anim" checked><span></span>Animación al crear</label>
         </div>
 
         <h3>Logo en el centro</h3>
@@ -145,11 +146,15 @@
 
     <section class="preview">
       <div class="preview-panel">
-        <p class="preview-cab">Vista previa</p>
+        <div class="preview-top">
+          <p class="preview-cab">Vista previa</p>
+          <button class="btn-mini" id="replay" type="button" title="Repetir la animación del estilo">▶ Animación</button>
+        </div>
         <canvas id="out" width="1200" height="1500"></canvas>
         <p class="warn" id="warn" hidden></p>
         <div class="actions">
           <button class="btn btn-panel" id="dlPng">Descargar PNG</button>
+          <button class="btn btn-borde" id="dlVideo" title="Descarga la animación como video para redes o estados">Video animado</button>
           <button class="btn btn-borde" id="dlSvg">Solo QR · SVG</button>
           <button class="btn btn-borde" id="copy">Copiar</button>
         </div>

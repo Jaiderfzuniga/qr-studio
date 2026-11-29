@@ -985,8 +985,10 @@ function textBlock(ctx, o, text, y, size, st = {}) {
 // ---------- render ----------
 const out = $('out');
 const ctx = out.getContext('2d');
-let renderId = 0, timer = 0;
-const schedule = () => { clearTimeout(timer); timer = setTimeout(render, 90); };
+let renderId = 0, timer = 0, animNext = true;
+// anim = true → la próxima vista previa se dibuja con la animación del tema
+const schedule = (anim = false, delay = 90) => { if (anim === true) animNext = true; clearTimeout(timer); timer = setTimeout(render, delay); };
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 async function loadFonts(o) {
   const fams = new Set([o.font, 'Montserrat', 'Cormorant Garamond', 'Press Start 2P', 'M PLUS Rounded 1c', 'Orbitron', 'Inter', 'Space Mono']);
@@ -1013,23 +1015,15 @@ async function render() {
   await loadFonts(o);
   if (id !== renderId) return;
 
-  const t = state.theme.id;
   const sub = o.sub.replace('{enlace}', domainOf(data) || data.slice(0, 40));
-
-  if (!o.frame) {
-    out.width = 1000; out.height = 1000;
-    ctx.fillStyle = o.card; ctx.fillRect(0, 0, 1000, 1000);
-    ctx.drawImage(bmp, QR_PAD, QR_PAD, qrSize, qrSize);
-  } else {
-    out.width = W; out.height = H;
-    ctx.clearRect(0, 0, W, H);
-    DECO[t](ctx, o);
-    if (DECO[t + 'Card']) DECO[t + 'Card'](ctx, o);
-    else { ctx.fillStyle = o.card; ctx.fillRect(CARD.x, CARD.y, CARD.w, CARD.h); }
-    ctx.drawImage(bmp, CARD.x + QR_PAD, CARD.y + QR_PAD, qrSize, qrSize);
-    if (DECO[t + 'Front']) DECO[t + 'Front'](ctx, o);
-    DECO[t + 'Text'](ctx, o, o.title, sub);
-  }
+  const L = buildLayers(o, bmp, qrSize, sub);
+  state.layers = L;
+  out.width = L.w; out.height = L.h;
+  const wantAnim = animNext && $('anim').checked && !reduceMotion.matches;
+  animNext = false;
+  if (wantAnim) playAnim(L);
+  else { stopAnim(); ctx.drawImage(L.final, 0, 0); }
+  $('replay').textContent = '▶ ' + ANIM_NAMES[L.anim];
 
   // avisos de legibilidad
   const msgs = [];
@@ -1042,6 +1036,268 @@ async function render() {
 }
 function showWarn(m) { const w = $('warn'); w.hidden = !m; w.textContent = m; }
 
+// ---------- capas: fondo + QR + decoración/textos ----------
+function layer(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+function buildLayers(o, bmp, qrSize, sub) {
+  const t = state.theme.id;
+  let w = W, h = H, rect;
+  const bg = layer(W, H), qr = layer(W, H), top = layer(W, H);
+  const b = bg.getContext('2d'), q = qr.getContext('2d'), f = top.getContext('2d');
+  if (!o.frame) {
+    w = h = 1000; [bg, qr, top].forEach((c) => { c.width = w; c.height = h; });
+    b.fillStyle = o.card; b.fillRect(0, 0, w, h);
+    rect = { x: QR_PAD, y: QR_PAD, s: qrSize };
+  } else {
+    DECO[t](b, o);
+    if (DECO[t + 'Card']) DECO[t + 'Card'](b, o);
+    else { b.fillStyle = o.card; b.fillRect(CARD.x, CARD.y, CARD.w, CARD.h); }
+    rect = { x: CARD.x + QR_PAD, y: CARD.y + QR_PAD, s: qrSize };
+    if (DECO[t + 'Front']) DECO[t + 'Front'](f, o);
+    DECO[t + 'Text'](f, o, o.title, sub);
+  }
+  q.drawImage(bmp, rect.x, rect.y, rect.s, rect.s);
+  const final = layer(w, h), k = final.getContext('2d');
+  k.drawImage(bg, 0, 0); k.drawImage(qr, 0, 0); k.drawImage(top, 0, 0);
+  return { w, h, bg, qr, top, final, rect, o, anim: ANIM_OF[t] || 'fade' };
+}
+
+// ---------- animaciones por temática ----------
+const ANIM_OF = {
+  escudo: 'diagonal', papel: 'diagonal', diagonal: 'diagonal', identificar: 'diagonal', proteger: 'diagonal', recuperar: 'diagonal',
+  holo: 'scan', marmol: 'shine', noir: 'shine', esmeralda: 'shine', botanico: 'shine', artdeco: 'shine', gold: 'shine',
+  rosegold: 'petals', sakura: 'petals', kawaii: 'pop', manga: 'impact', minimal: 'fade', neon: 'glitch', cyber: 'glitch',
+  pixel: 'pixel', vapor: 'warp', galaxy: 'warp', rpg: 'unroll', terror: 'flicker', graffiti: 'spray', matrix: 'matrix',
+};
+const ANIM_NAMES = {
+  fade: 'Aparecer suave', diagonal: 'Barrido diagonal', scan: 'Escaneo holográfico', shine: 'Destello dorado',
+  petals: 'Lluvia de pétalos', pop: 'Pop kawaii', impact: 'Impacto manga', glitch: 'Glitch', pixel: 'Píxel a píxel',
+  warp: 'Salto al hiperespacio', unroll: 'Pergamino', flicker: 'Luz que parpadea', spray: 'Spray', matrix: 'Lluvia de código',
+};
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+const seg = (p, a, b) => clamp01((p - a) / (b - a));
+const eOut = (x) => 1 - (1 - x) ** 3;
+const eBack = (x) => 1 + 2.70158 * (x - 1) ** 3 + 1.70158 * (x - 1) ** 2;
+function drawScaled(c, img, cx, cy, k) { c.save(); c.translate(cx, cy); c.scale(k, k); c.drawImage(img, -cx, -cy); c.restore(); }
+const center = (L) => [L.rect.x + L.rect.s / 2, L.rect.y + L.rect.s / 2];
+
+const ANIMS = {
+  fade: { dur: 1400, draw(c, L, p) {
+    const [cx, cy] = center(L);
+    c.globalAlpha = seg(p, 0, .3); c.drawImage(L.bg, 0, 0);
+    const q = eOut(seg(p, .15, .7)); c.globalAlpha = q; drawScaled(c, L.qr, cx, cy, .92 + .08 * q);
+    const t = eOut(seg(p, .45, .9)); c.globalAlpha = t; c.drawImage(L.top, 0, (1 - t) * 30);
+  } },
+
+  shine: { dur: 2300, draw(c, L, p) {
+    ANIMS.fade.draw(c, L, clamp01(p / .6));
+    c.globalAlpha = 1;
+    const s = seg(p, .55, 1);
+    if (s > 0 && s < 1) {
+      const x = -L.w * .5 + s * L.w * 2;
+      c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = .6 * Math.sin(s * Math.PI);
+      c.translate(x, L.h / 2); c.rotate(.35);
+      const g = c.createLinearGradient(-150, 0, 150, 0);
+      g.addColorStop(0, 'rgba(255,230,170,0)'); g.addColorStop(.5, 'rgba(255,236,190,.75)'); g.addColorStop(1, 'rgba(255,230,170,0)');
+      c.fillStyle = g; c.fillRect(-150, -L.h, 300, L.h * 2); c.restore();
+      sparkle(c, x - 40, L.h * .3 + s * 200, 30 * Math.sin(s * Math.PI), '#fff3cf');
+    }
+  } },
+
+  diagonal: { dur: 1700, draw(c, L, p) {
+    const a = eOut(seg(p, 0, .45)), X = -500 + (L.w + 1000) * a;
+    c.save(); c.beginPath(); c.moveTo(0, 0); c.lineTo(X, 0); c.lineTo(X - 500, L.h); c.lineTo(0, L.h); c.closePath(); c.clip();
+    c.drawImage(L.bg, 0, 0); c.restore();
+    if (a < 1) { c.strokeStyle = L.o.accent; c.lineWidth = 14; c.beginPath(); c.moveTo(X, 0); c.lineTo(X - 500, L.h); c.stroke(); }
+    const q = eOut(seg(p, .3, .7)), r = L.rect;
+    c.save(); c.beginPath(); c.rect(r.x - 40, 0, (r.s + 80) * q, L.h); c.clip(); c.drawImage(L.qr, 0, 0); c.restore();
+    const t = eOut(seg(p, .5, .95)); c.globalAlpha = t; c.drawImage(L.top, -(1 - t) * 140, 0);
+  } },
+
+  scan: { dur: 1900, draw(c, L, p) {
+    const r = L.rect;
+    c.globalAlpha = seg(p, 0, .2); c.drawImage(L.bg, 0, 0); c.globalAlpha = 1;
+    const s = seg(p, .15, .8), y = r.y - 40 + (r.s + 80) * s;
+    c.save(); c.beginPath(); c.rect(0, 0, L.w, y); c.clip(); c.drawImage(L.qr, 0, 0); c.restore();
+    if (s > 0 && s < 1) {
+      const g = c.createLinearGradient(0, y - 90, 0, y);
+      g.addColorStop(0, rgba(L.o.accent, 0)); g.addColorStop(1, rgba(L.o.accent, .45));
+      c.fillStyle = g; c.fillRect(r.x - 60, y - 90, r.s + 120, 90);
+      c.save(); c.shadowColor = L.o.accent; c.shadowBlur = 30; c.fillStyle = L.o.accent; c.fillRect(r.x - 80, y - 3, r.s + 160, 6); c.restore();
+    }
+    const t = seg(p, .65, 1); c.globalAlpha = t < 1 && Math.random() < .35 ? t * .3 : t; c.drawImage(L.top, 0, 0);
+  } },
+
+  glitch: { dur: 1500, draw(c, L, p) {
+    if (p < .12) { c.globalAlpha = p / .12; c.drawImage(L.bg, 0, 0); return; }
+    const amt = 1 - seg(p, .12, .85);
+    if (amt <= 0) { c.drawImage(L.final, 0, 0); return; }
+    const n = 18, sh = L.h / n;
+    for (let i = 0; i < n; i++) {
+      const dx = (Math.random() - .5) * 180 * amt * (Math.random() < .5 ? 1 : .15);
+      c.drawImage(L.final, 0, i * sh, L.w, sh, dx, i * sh, L.w, sh);
+    }
+    c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = .35 * amt;
+    c.drawImage(L.final, (Math.random() < .5 ? -1 : 1) * 16 * amt, 0); c.restore();
+    if (Math.random() < .18 * amt) { c.fillStyle = rgba(L.o.accent, .18); c.fillRect(0, Math.random() * L.h, L.w, 30 + Math.random() * 120); }
+  } },
+
+  pixel: { dur: 1700,
+    init(L, S) { S.n = 18; S.th = Array.from({ length: S.n * S.n }, () => .12 + Math.random() * .5); },
+    draw(c, L, p, S) {
+      c.globalAlpha = Math.floor(seg(p, 0, .25) * 5) / 5; c.drawImage(L.bg, 0, 0); c.globalAlpha = 1;
+      const r = L.rect, cs = r.s / S.n;
+      for (let i = 0; i < S.n; i++) for (let j = 0; j < S.n; j++) {
+        if (p < S.th[i * S.n + j]) continue;
+        const x = Math.floor(r.x + i * cs), y = Math.floor(r.y + j * cs), w2 = Math.ceil(cs) + 1;
+        c.drawImage(L.qr, x, y, w2, w2, x, y, w2, w2);
+      }
+      const w = Math.floor(seg(p, .6, .95) * 8) / 8 * L.w;
+      if (w > 0) { c.save(); c.beginPath(); c.rect(0, 0, w, L.h); c.clip(); c.drawImage(L.top, 0, 0); c.restore(); }
+    } },
+
+  matrix: { dur: 2100,
+    init(L, S) { S.n = 24; S.d = Array.from({ length: S.n }, () => Math.random() * .35); S.ch = 'アイウエオカキクケコ0123456789ABCDEF'; },
+    draw(c, L, p, S) {
+      c.globalAlpha = seg(p, 0, .2); c.drawImage(L.bg, 0, 0); c.globalAlpha = 1;
+      const r = L.rect, cw = r.s / S.n;
+      c.font = '700 34px "Space Mono", monospace'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      for (let i = 0; i < S.n; i++) {
+        const pr = seg(p, .1 + S.d[i], .1 + S.d[i] + .45), hg = r.s * pr, x = Math.floor(r.x + i * cw);
+        if (hg > 0) c.drawImage(L.qr, x, r.y, Math.ceil(cw) + 1, hg, x, r.y, Math.ceil(cw) + 1, hg);
+        if (pr > 0 && pr < 1) {
+          for (let k = 0; k < 4; k++) {
+            c.fillStyle = k === 0 ? '#d8ffe4' : rgba(L.o.accent, .7 - k * .18);
+            c.fillText(S.ch[Math.floor(Math.random() * S.ch.length)], x + cw / 2, r.y + hg - k * 34);
+          }
+        }
+      }
+      c.globalAlpha = seg(p, .75, 1); c.drawImage(L.top, 0, 0);
+    } },
+
+  petals: { dur: 2200,
+    init(L, S) { S.p = Array.from({ length: 46 }, () => ({ x: Math.random() * L.w, d: Math.random() * .5, s: 14 + Math.random() * 18, r: Math.random() * 6, ph: Math.random() * 6 })); },
+    draw(c, L, p, S) {
+      const [cx, cy] = center(L);
+      c.globalAlpha = seg(p, 0, .25); c.drawImage(L.bg, 0, 0); c.globalAlpha = 1;
+      const rad = eOut(seg(p, .15, .7)) * L.rect.s * .75;
+      if (rad > 0) { c.save(); c.beginPath(); c.arc(cx, cy, rad, 0, 7); c.clip(); c.drawImage(L.qr, 0, 0); c.restore(); }
+      const k = eBack(seg(p, .5, .85)); c.globalAlpha = seg(p, .5, .6); drawScaled(c, L.top, L.w / 2, L.h / 2, .88 + .12 * k);
+      c.globalAlpha = 1 - seg(p, .8, 1);
+      const cols = [L.o.textColor, L.o.accent, '#ffc4dc'];
+      S.p.forEach((pt, i) => {
+        const y = -80 + (p * 1.4 - pt.d) * L.h * 1.1; if (y < -80) return;
+        petal(c, pt.x + Math.sin(p * 6 + pt.ph) * 50, y, pt.s, pt.r + p * 5, rgba(cols[i % 3], .85));
+      });
+    } },
+
+  pop: { dur: 1700,
+    init(L, S) { S.a = Array.from({ length: 14 }, (_, i) => i / 14 * Math.PI * 2 + Math.random() * .2); },
+    draw(c, L, p, S) {
+      const [cx, cy] = center(L);
+      c.globalAlpha = seg(p, 0, .2); c.drawImage(L.bg, 0, 0); c.globalAlpha = 1;
+      const k = eBack(seg(p, .1, .55)); if (k > 0) drawScaled(c, L.qr, cx, cy, Math.max(.001, k));
+      const s = seg(p, .35, .85);
+      if (s > 0 && s < 1) S.a.forEach((a, i) => {
+        const d = 80 + s * L.rect.s * .75; c.globalAlpha = 1 - s;
+        (i % 2 ? star5 : heart)(c, cx + Math.cos(a) * d, cy + Math.sin(a) * d, 30 * (1 - s) + 8, i % 3 ? L.o.accent : '#ffd23f');
+      });
+      const t = eBack(seg(p, .5, .9)); c.globalAlpha = seg(p, .5, .6); drawScaled(c, L.top, L.w / 2, L.h / 2, .7 + .3 * t);
+    } },
+
+  impact: { dur: 1300, draw(c, L, p) {
+    const s = eOut(seg(p, .05, .6)), sh = (1 - seg(p, .05, .8)) * 26;
+    c.save(); c.translate((Math.random() - .5) * sh, (Math.random() - .5) * sh);
+    drawScaled(c, L.final, L.w / 2, L.h / 2, 1.35 - .35 * s); c.restore();
+    c.fillStyle = `rgba(255,255,255,${1 - seg(p, 0, .25)})`; c.fillRect(0, 0, L.w, L.h);
+  } },
+
+  spray: { dur: 1900,
+    init(L, S) { const r = L.rect; S.d = Array.from({ length: 260 }, () => ({ x: r.x - 20 + Math.random() * (r.s + 40), y: r.y - 20 + Math.random() * (r.s + 40), r: 26 + Math.random() * 40, t: .1 + Math.random() * .6 })); },
+    draw(c, L, p, S) {
+      c.globalAlpha = seg(p, 0, .2); c.drawImage(L.bg, 0, 0); c.globalAlpha = 1;
+      c.save(); c.beginPath();
+      S.d.forEach((d) => { if (p > d.t) { const rr2 = d.r * Math.min(1, (p - d.t) / .08); c.moveTo(d.x + rr2, d.y); c.arc(d.x, d.y, rr2, 0, 7); } });
+      c.clip(); c.drawImage(L.qr, 0, 0); c.restore();
+      S.d.forEach((d) => { const a = p - d.t; if (a > 0 && a < .06) { c.fillStyle = rgba(L.o.accent, .5 * (1 - a / .06)); c.beginPath(); c.arc(d.x, d.y, d.r * 1.3, 0, 7); c.fill(); } });
+      const t = eOut(seg(p, .55, .95));
+      if (t > 0) { c.save(); c.beginPath(); c.rect(0, 0, L.w, L.h * t); c.clip(); c.drawImage(L.top, 0, 0); c.restore(); }
+    } },
+
+  warp: { dur: 2100,
+    init(L, S) { S.s = Array.from({ length: 150 }, () => ({ a: Math.random() * 6.283, d: 10 + Math.random() * 120 })); },
+    draw(c, L, p, S) {
+      const [cx, cy] = center(L);
+      c.fillStyle = '#000'; c.fillRect(0, 0, L.w, L.h);
+      c.globalAlpha = seg(p, .1, .5); c.drawImage(L.bg, 0, 0); c.globalAlpha = 1;
+      const ws = seg(p, 0, .6);
+      if (ws < 1) {
+        c.strokeStyle = `rgba(255,255,255,${1 - seg(p, .45, .6)})`; c.lineWidth = 3; c.lineCap = 'round';
+        S.s.forEach((st) => { const d = st.d * (1 + ws * ws * 25), l = d * .2 * ws + 2;
+          c.beginPath(); c.moveTo(cx + Math.cos(st.a) * d, cy + Math.sin(st.a) * d); c.lineTo(cx + Math.cos(st.a) * (d + l), cy + Math.sin(st.a) * (d + l)); c.stroke(); });
+      }
+      const k = eOut(seg(p, .35, .8)); c.globalAlpha = k; drawScaled(c, L.qr, cx, cy, .3 + .7 * k);
+      const t = seg(p, .65, 1); c.globalAlpha = t; c.drawImage(L.top, 0, (1 - t) * 40);
+    } },
+
+  unroll: { dur: 1800, draw(c, L, p) {
+    const a = eOut(seg(p, 0, .8)), hh = L.h * a, y0 = (L.h - hh) / 2;
+    c.save(); c.beginPath(); c.rect(0, y0, L.w, hh); c.clip(); c.drawImage(L.final, 0, 0); c.restore();
+    if (a < 1) for (const y of [y0 - 18, y0 + hh - 18]) {
+      const g = c.createLinearGradient(0, y, 0, y + 36); g.addColorStop(0, '#4a2a0e'); g.addColorStop(.5, '#b07a3e'); g.addColorStop(1, '#4a2a0e');
+      rr(c, 10, y, L.w - 20, 36, 18); c.fillStyle = g; c.fill();
+    }
+  } },
+
+  flicker: { dur: 2100, draw(c, L, p, S, ms) {
+    c.fillStyle = '#000'; c.fillRect(0, 0, L.w, L.h);
+    const on = p > .85 || Math.random() < .2 + .7 * p;
+    c.globalAlpha = on ? .55 + .45 * p : .05; c.drawImage(L.final, 0, 0); c.globalAlpha = 1;
+    if (p < .9) { c.fillStyle = `rgba(140,0,0,${.3 * Math.abs(Math.sin(ms / 90)) * (1 - p)})`; c.fillRect(0, 0, L.w, L.h); }
+  } },
+};
+
+let animRaf = 0;
+function stopAnim() { cancelAnimationFrame(animRaf); animRaf = 0; }
+function playAnim(L, onEnd) {
+  stopAnim();
+  const fx = ANIMS[L.anim] || ANIMS.fade, S = {};
+  if (fx.init) fx.init(L, S);
+  const t0 = performance.now();
+  const step = (now) => {
+    const ms = now - t0, p = Math.min(1, ms / fx.dur);
+    ctx.save(); ctx.clearRect(0, 0, L.w, L.h); fx.draw(ctx, L, p, S, ms); ctx.restore();
+    if (p < 1) animRaf = requestAnimationFrame(step);
+    else { ctx.clearRect(0, 0, L.w, L.h); ctx.drawImage(L.final, 0, 0); animRaf = 0; if (onEnd) onEnd(); }
+  };
+  animRaf = requestAnimationFrame(step);
+}
+
+// Graba la animación del canvas como video (MP4 si el navegador puede, si no WebM).
+let recording = false;
+function recordVideo() {
+  const L = state.layers, btn = $('dlVideo');
+  if (!L || recording) return;
+  const mime = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm']
+    .find((t) => window.MediaRecorder && MediaRecorder.isTypeSupported(t));
+  if (!mime || !out.captureStream) { flash(btn, 'No disponible'); return; }
+  recording = true; const label = btn.textContent; btn.textContent = 'Grabando…'; btn.disabled = true;
+  const rec = new MediaRecorder(out.captureStream(30), { mimeType: mime, videoBitsPerSecond: 8e6 });
+  const chunks = [];
+  rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+  rec.onstop = () => {
+    saveBlob(new Blob(chunks, { type: mime }), fileBase() + (mime.includes('mp4') ? '.mp4' : '.webm'));
+    recording = false; btn.textContent = label; btn.disabled = false;
+  };
+  rec.start();
+  playAnim(L, () => {
+    // mantener la imagen final 1,5 s para que el video no termine de golpe
+    const t0 = performance.now();
+    const hold = (now) => { ctx.drawImage(L.final, 0, 0); if (now - t0 < 1500) requestAnimationFrame(hold); else rec.stop(); };
+    requestAnimationFrame(hold);
+  });
+}
+function saveBlob(b, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 3000); }
+
 // ---------- UI ----------
 function applyTheme(th) {
   state.theme = th;
@@ -1050,7 +1306,7 @@ function applyTheme(th) {
   $('title').value = th.title; $('sub').value = th.sub;
   setChip('dotType', th.dotType); setChip('cornerType', th.cornerType);
   document.querySelectorAll('.theme').forEach((b) => b.classList.toggle('active', b.dataset.id === th.id));
-  schedule();
+  schedule(true);
 }
 function setChip(group, val) {
   state[group] = val;
@@ -1094,10 +1350,12 @@ function buildUI() {
     state.tab = t.dataset.tab;
     document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('active', x === t));
     document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('active', p.dataset.pane === state.tab));
-    schedule();
+    schedule(true);
   });
   document.querySelectorAll('.controls input, .controls select, .controls textarea').forEach((el) => {
-    if (el.type !== 'file') el.addEventListener('input', schedule);
+    if (el.type === 'file' || el.id === 'anim') return;
+    // el contenido anima al terminar de escribir; estilos y colores se ven al instante
+    el.addEventListener('input', () => (el.closest('.pane') ? schedule(true, 700) : schedule()));
   });
 }
 
@@ -1124,7 +1382,7 @@ function uploadFile(file) {
     info.querySelector('.url').textContent = r.url;
     if (isImg) $('asLogo').onclick = () => setLogo(file);
     if (/localhost/.test(r.url)) showWarn('No se detectó tu red WiFi: el QR solo abrirá en este PC.');
-    schedule();
+    schedule(true);
   };
   xhr.onerror = () => { prog.hidden = true; showWarn('Servidor no disponible. Abre «Iniciar QR Studio.bat».'); };
   xhr.send(file);
@@ -1147,9 +1405,12 @@ function wireFiles() {
 
 function fileBase() { return 'qr-' + state.theme.id + '-' + Date.now().toString(36); }
 function wireActions() {
-  $('dlPng').onclick = () => out.toBlob((b) => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = fileBase() + '.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); });
+  const finalCanvas = () => (state.layers ? state.layers.final : out);
+  $('dlPng').onclick = () => finalCanvas().toBlob((b) => saveBlob(b, fileBase() + '.png'));
+  $('dlVideo').onclick = recordVideo;
+  $('replay').onclick = () => state.layers && playAnim(state.layers);
   $('dlSvg').onclick = async () => { const qr = await makeQR(buildData() || 'https://ejemplo.com', opts(), 1000, 'svg'); qr.download({ name: fileBase(), extension: 'svg' }); };
-  $('copy').onclick = () => out.toBlob(async (b) => {
+  $('copy').onclick = () => finalCanvas().toBlob(async (b) => {
     try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': b })]); flash($('copy'), '¡Copiado!'); }
     catch { flash($('copy'), 'No disponible'); }
   });
@@ -1173,5 +1434,5 @@ async function checkServer() {
 
 buildUI(); wireFiles(); wireActions(); checkServer();
 applyTheme(THEMES[0]);
-document.fonts.ready.then(schedule);
+document.fonts.ready.then(() => schedule(true));
 })();

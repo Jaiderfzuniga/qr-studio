@@ -58,7 +58,8 @@ function serveFile(res, file, inline = true) {
   fs.stat(file, (err, st) => {
     if (err || !st.isFile()) return send(res, 404, 'No encontrado', 'text/plain; charset=utf-8');
     const ext = path.extname(file).toLowerCase();
-    const headers = { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Content-Length': st.size };
+    // no-cache: el navegador revalida y siempre ve la última versión de la página
+    const headers = { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Content-Length': st.size, 'Cache-Control': 'no-cache' };
     if (!inline) headers['Content-Disposition'] = `attachment; filename="${encodeURIComponent(path.basename(file))}"`;
     res.writeHead(200, headers);
     fs.createReadStream(file).pipe(res);

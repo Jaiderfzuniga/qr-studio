@@ -213,6 +213,15 @@ input[type=color]::-moz-color-swatch { border: 0; border-radius: 50%; }
   padding: 56px 28px 30px; background: var(--panel); color: var(--panel-texto);
   clip-path: polygon(0 30px, 100% 0, 100% 100%, 0 100%); border-radius: 0 0 22px 22px;
 }
+.preview-top { align-self: stretch; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.btn-mini {
+  min-height: 38px; padding: 4px 16px; border: 3px solid var(--panel-texto); border-radius: 22px;
+  background: transparent; color: var(--panel-texto); font: 800 13px var(--display); text-transform: uppercase;
+  cursor: pointer; transition: background-color .15s ease, color .15s ease, transform .12s ease;
+}
+.btn-mini:hover { background: var(--panel-texto); color: var(--panel); }
+.btn-mini:active { transform: scale(.96); }
+.btn:disabled { opacity: .6; cursor: progress; }
 .preview-cab { margin: 0; align-self: flex-start; font: 900 15px var(--display); text-transform: uppercase; letter-spacing: .06em; color: var(--panel-suave); }
 #out { width: 100%; max-width: 440px; height: auto; border-radius: 8px; box-shadow: 0 22px 50px rgb(0 0 0 / .35); }
 .actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }

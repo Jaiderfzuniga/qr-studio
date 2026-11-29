@@ -6,7 +6,8 @@ Generador de códigos QR con diseño. Pega un enlace, texto, tu WiFi o un WhatsA
 
 - **27 estilos**: Mi marca (Escudo Digital, Papel, Panel diagonal, Identificar, Proteger, Recuperar, Holograma), Elegante (Mármol y oro, Noir de lujo, Oro rosa, Esmeralda, Botánico, Art Déco, Dorado clásico), Juego, Anime, Minimalista, Cyberpunk, Vaporwave, Terror, Graffiti, Galaxia y Hacker.
 - Título, subtítulo, 19 tipografías, forma de puntos y esquinas, colores, degradado y logo en el centro.
-- Descarga en PNG, el QR solo en SVG o copiar al portapapeles.
+- **Animación al crear según el estilo**: barrido diagonal, escaneo holográfico, destello dorado, lluvia de pétalos, pop kawaii, impacto manga, glitch, píxel a píxel, hiperespacio, pergamino, parpadeo de terror, spray y lluvia de código.
+- Descarga en PNG, **video animado** (MP4/WebM, ideal para estados y redes), el QR solo en SVG o copiar al portapapeles.
 - Aviso cuando los colores tienen poco contraste y el QR podría no leerse.
 - Modo claro y oscuro.
 
