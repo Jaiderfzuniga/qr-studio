@@ -27,6 +27,10 @@ O doble clic en `Iniciar QR Studio.bat` en Windows. Se abre en http://localhost:
 
 En la versión local puedes arrastrar cualquier archivo (PDF, Word, imagen, video…): se guarda en `uploads/` y el QR lo abre desde cualquier teléfono conectado a tu misma red WiFi mientras el programa esté abierto.
 
+## Mantener la web al día
+
+Después de cambiar algo en tu PC, doble clic en `Publicar cambios.bat`: trae lo último de GitHub, guarda tus cambios, los sube y GitHub Pages publica la nueva versión en 1 o 2 minutos.
+
 ## Estructura
 
 ```
