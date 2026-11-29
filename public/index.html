@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QR Studio</title>
+<script>try { if (localStorage.getItem('qr-modo') === 'claro') document.documentElement.classList.add('claro'); } catch (e) {}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Audiowide&family=Bangers&family=Cinzel:wght@900&family=Cormorant+Garamond:ital,wght@1,600&family=Creepster&family=Great+Vibes&family=Poiret+One&family=Fredoka:wght@700&family=Inter:wght@400;500;600;700&family=M+PLUS+Rounded+1c:wght@500;800&family=Montserrat:wght@700;800;900&family=Orbitron:wght@700;900&family=Pacifico&family=Permanent+Marker&family=Playfair+Display:ital,wght@0,700;1,700&family=Poppins:wght@600;800&family=Press+Start+2P&family=Righteous&family=Roboto+Flex:opsz,wght@8..144,400..800&family=Space+Mono:wght@700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="pagina">
+  <div class="fantasma" aria-hidden="true">CÓDIGO QR</div>
+
+  <header class="nav">
+    <a class="nav-marca" href="/">
+      <svg width="28" height="32" viewBox="0 0 34 38" aria-hidden="true">
+        <path d="M17 2 L31 7 V18 C31 27 25 33 17 36 C9 33 3 27 3 18 V7 Z" fill="#0B2A1E" stroke="#14b866" stroke-width="2.4"/>
+        <rect x="11" y="12" width="5" height="5" fill="#14b866"/><rect x="18" y="12" width="5" height="5" fill="#14b866"/>
+        <rect x="11" y="19" width="5" height="5" fill="#14b866"/><rect x="19" y="20" width="3" height="3" fill="#14b866"/>
+      </svg>
+      <span>QR <b>Studio</b></span>
+    </a>
+    <span class="estado" id="serverState">Comprobando servidor…</span>
+    <button class="icono-redondo" id="modo" type="button" aria-label="Cambiar entre modo claro y oscuro">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>
+    </button>
+  </header>
+
+  <section class="hero">
+    <h1 class="titulo">Crea tu<br>código QR</h1>
+    <p class="subtitulo">Cuida cómo te ven. Pega un enlace o sube cualquier archivo, elige un estilo y descárgalo listo para imprimir.</p>
+  </section>
+
+  <main class="layout">
+    <section class="controls">
+
+      <article class="paso">
+        <header class="paso-cab"><span class="paso-num">01</span><h2>Contenido</h2></header>
+        <div class="chips tabs" role="tablist">
+          <button class="chip tab active" data-tab="link">Enlace</button>
+          <button class="chip tab" data-tab="file">Archivo / imagen</button>
+          <button class="chip tab" data-tab="text">Texto</button>
+          <button class="chip tab" data-tab="wifi">WiFi</button>
+          <button class="chip tab" data-tab="wa">WhatsApp</button>
+        </div>
+
+        <div class="pane active" data-pane="link">
+          <label class="etiqueta">Pega tu enlace (web, imagen, video, Drive…)
+            <input class="campo" id="link" type="text" placeholder="https://tu-negocio.com" autocomplete="off" value="https://claude.ai">
+          </label>
+        </div>
+
+        <div class="pane" data-pane="file">
+          <label class="drop" id="drop">
+            <input id="fileInput" type="file" hidden>
+            <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+            <strong>Arrastra aquí cualquier archivo</strong>
+            <span>PDF, Word, Excel, imagen, video, audio, ZIP… hasta 300 MB</span>
+          </label>
+          <div class="progress" id="progress" hidden><div></div></div>
+          <div class="fileInfo" id="fileInfo" hidden></div>
+          <p class="nota">El archivo queda en tu PC y el QR lo abre en tu red WiFi mientras QR Studio esté abierto. Para que funcione desde cualquier lugar, súbelo a Drive o Dropbox y usa <b>Enlace</b>.</p>
+        </div>
+
+        <div class="pane" data-pane="text">
+          <label class="etiqueta">Texto libre
+            <textarea class="campo" id="text" rows="4" placeholder="Escribe un mensaje, contacto, código…"></textarea>
+          </label>
+        </div>
+
+        <div class="pane" data-pane="wifi">
+          <div class="fila2">
+            <label class="etiqueta">Nombre de la red<input class="campo" id="ssid" type="text" placeholder="MiWiFi"></label>
+            <label class="etiqueta">Contraseña<input class="campo" id="wpass" type="text" placeholder="••••••••"></label>
+          </div>
+          <label class="etiqueta">Seguridad
+            <select class="campo" id="wsec"><option value="WPA">WPA/WPA2</option><option value="WEP">WEP</option><option value="nopass">Sin contraseña</option></select>
+          </label>
+        </div>
+
+        <div class="pane" data-pane="wa">
+          <div class="fila2">
+            <label class="etiqueta">Número con indicativo<input class="campo" id="waNum" type="tel" placeholder="573001234567"></label>
+            <label class="etiqueta">Mensaje<input class="campo" id="waMsg" type="text" placeholder="Hola, vengo del QR"></label>
+          </div>
+        </div>
+      </article>
+
+      <article class="paso">
+        <header class="paso-cab"><span class="paso-num">02</span><h2>Estilo</h2></header>
+        <div class="chips filtros" id="filtros"></div>
+        <div class="themes" id="themes"></div>
+      </article>
+
+      <article class="paso">
+        <header class="paso-cab"><span class="paso-num">03</span><h2>Personaliza</h2></header>
+        <div class="fila2">
+          <label class="etiqueta">Título<input class="campo" id="title" type="text" maxlength="40"></label>
+          <label class="etiqueta">Subtítulo<input class="campo" id="sub" type="text" maxlength="60"></label>
+        </div>
+        <div class="fila2">
+          <label class="etiqueta">Tipografía<select class="campo" id="font"></select></label>
+          <label class="etiqueta">Tamaño del texto
+            <input id="textScale" type="range" min="0.6" max="1.4" step="0.05" value="1">
+          </label>
+        </div>
+
+        <h3>Forma de los puntos</h3>
+        <div class="chips" id="dotType"></div>
+        <h3>Forma de las esquinas</h3>
+        <div class="chips" id="cornerType"></div>
+
+        <h3>Colores</h3>
+        <div class="colores">
+          <label><input type="color" id="dots1">Puntos</label>
+          <label><input type="color" id="dots2">Puntos 2</label>
+          <label><input type="color" id="corner">Esquinas</label>
+          <label><input type="color" id="cornerDot">Centro esquinas</label>
+          <label><input type="color" id="card">Fondo del QR</label>
+          <label><input type="color" id="bg1">Fondo</label>
+          <label><input type="color" id="bg2">Fondo 2 / panel</label>
+          <label><input type="color" id="textColor">Título</label>
+          <label><input type="color" id="accent">Acento</label>
+        </div>
+
+        <div class="interruptores">
+          <label class="switch"><input type="checkbox" id="grad"><span></span>Degradado en puntos</label>
+          <label class="switch"><input type="checkbox" id="frame" checked><span></span>Marco con texto</label>
+          <label class="switch"><input type="checkbox" id="deco" checked><span></span>Decoraciones</label>
+        </div>
+
+        <h3>Logo en el centro</h3>
+        <div class="logoRow">
+          <label class="btn btn-secundario btn-chico"><input type="file" id="logoInput" accept="image/*" hidden>Subir logo</label>
+          <button class="btn btn-secundario btn-chico" id="logoClear" hidden>Quitar logo</button>
+          <label class="etiqueta inline" id="logoSizeWrap" hidden>Tamaño
+            <input id="logoSize" type="range" min="0.15" max="0.4" step="0.01" value="0.3">
+          </label>
+        </div>
+      </article>
+    </section>
+
+    <section class="preview">
+      <div class="preview-panel">
+        <p class="preview-cab">Vista previa</p>
+        <canvas id="out" width="1200" height="1500"></canvas>
+        <p class="warn" id="warn" hidden></p>
+        <div class="actions">
+          <button class="btn btn-panel" id="dlPng">Descargar PNG</button>
+          <button class="btn btn-borde" id="dlSvg">Solo QR · SVG</button>
+          <button class="btn btn-borde" id="copy">Copiar</button>
+        </div>
+        <p class="data" id="dataShown"></p>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script src="vendor/qr-code-styling.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
