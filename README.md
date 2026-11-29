@@ -27,6 +27,12 @@ O doble clic en `Iniciar QR Studio.bat` en Windows. Se abre en http://localhost:
 
 En la versión local puedes arrastrar cualquier archivo (PDF, Word, imagen, video…): se guarda en `uploads/` y el QR lo abre desde cualquier teléfono conectado a tu misma red WiFi mientras el programa esté abierto.
 
+## Seguridad
+
+- **Página:** Content-Security-Policy que solo permite código propio y las fuentes de Google; sin scripts incrustados, plugins ni formularios externos. Todo se procesa en el navegador: el contenido de tus QR no se envía a ningún servidor.
+- **Servidor local:** solo este PC puede subir archivos (los teléfonos de la red solo pueden abrirlos); bloquea subidas lanzadas por otras páginas web, DNS rebinding, rutas fuera de la carpeta, URLs mal formadas y archivos de más de 300 MB. Los archivos que podrían ejecutar código (HTML, SVG, JS) se descargan en vez de abrirse y el resto se sirve aislado (`sandbox`).
+- **Publicación:** el workflow usa permisos mínimos y acciones fijadas por SHA.
+
 ## Mantener la web al día
 
 Después de cambiar algo en tu PC, doble clic en `Publicar cambios.bat`: trae lo último de GitHub, guarda tus cambios, los sube y GitHub Pages publica la nueva versión en 1 o 2 minutos.

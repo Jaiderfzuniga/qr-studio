@@ -990,9 +990,44 @@ let renderId = 0, timer = 0, animNext = true;
 const schedule = (anim = false, delay = 90) => { if (anim === true) animNext = true; clearTimeout(timer); timer = setTimeout(render, delay); };
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
+// ---------- fuentes bajo demanda ----------
+// La página solo descarga al abrir las fuentes de la interfaz; las de cada estilo se piden cuando se usan.
+const FONT_CSS = {
+  'Montserrat': 'Montserrat:wght@700;800;900', 'Press Start 2P': 'Press+Start+2P', 'Orbitron': 'Orbitron:wght@900',
+  'M PLUS Rounded 1c': 'M+PLUS+Rounded+1c:wght@800', 'Bangers': 'Bangers', 'Inter': 'Inter:wght@600',
+  'Playfair Display': 'Playfair+Display:ital,wght@1,700', 'Righteous': 'Righteous', 'Poppins': 'Poppins:wght@800',
+  'Pacifico': 'Pacifico', 'Permanent Marker': 'Permanent+Marker', 'Space Mono': 'Space+Mono:wght@700',
+  'Fredoka': 'Fredoka:wght@700', 'Cinzel': 'Cinzel:wght@900', 'Creepster': 'Creepster', 'Audiowide': 'Audiowide',
+  'Cormorant Garamond': 'Cormorant+Garamond:ital,wght@1,600', 'Great Vibes': 'Great+Vibes', 'Poiret One': 'Poiret+One',
+};
+// fuentes que algunas decoraciones dibujan aparte de la tipografía elegida
+const EXTRA_FONTS = { neon: ['Press Start 2P'], manga: ['M PLUS Rounded 1c'], cyber: ['Orbitron', 'Space Mono'], matrix: ['Space Mono'], gold: ['Inter'] };
+function themeFonts(th, font = th.font) {
+  const f = [font, ...(EXTRA_FONTS[th.id] || [])];
+  if (th.brand) f.push('Montserrat');
+  if (th.eleg) f.push('Cormorant Garamond', 'Montserrat');
+  return [...new Set(f)];
+}
+const cssRequested = new Set(['Montserrat']); // ya viene en index.html
+function ensureFontCss(fams) {
+  const need = fams.filter((f) => FONT_CSS[f] && !cssRequested.has(f));
+  if (!need.length) return Promise.resolve();
+  need.forEach((f) => cssRequested.add(f));
+  return new Promise((resolve) => {
+    const l = document.createElement('link');
+    l.rel = 'stylesheet';
+    l.href = 'https://fonts.googleapis.com/css2?' + need.map((f) => 'family=' + FONT_CSS[f]).join('&') + '&display=swap';
+    l.onload = resolve;
+    l.onerror = () => { need.forEach((f) => cssRequested.delete(f)); resolve(); }; // sin internet: se reintenta luego
+    document.head.appendChild(l);
+  });
+}
 async function loadFonts(o) {
-  const fams = new Set([o.font, 'Montserrat', 'Cormorant Garamond', 'Press Start 2P', 'M PLUS Rounded 1c', 'Orbitron', 'Inter', 'Space Mono']);
-  await Promise.all([...fams].map((f) => document.fonts.load(fontStr(f, 40), 'Aaよド▶').catch(() => {})));
+  const fams = themeFonts(state.theme, o.font);
+  await ensureFontCss(fams);
+  // el texto real decide qué subconjuntos (latín, japonés…) se descargan
+  const sample = 'Aa0▶ドン' + o.title + o.sub;
+  await Promise.all(fams.map((f) => document.fonts.load(fontStr(f, 40), sample).catch(() => {})));
 }
 
 async function render() {
@@ -1013,10 +1048,11 @@ async function render() {
     return;
   }
   await loadFonts(o);
-  if (id !== renderId) return;
+  if (id !== renderId) { bmp.close(); return; }
 
   const sub = o.sub.replace('{enlace}', domainOf(data) || data.slice(0, 40));
   const L = buildLayers(o, bmp, qrSize, sub);
+  bmp.close(); // libera la memoria de la imagen del QR (ya está copiada en las capas)
   state.layers = L;
   out.width = L.w; out.height = L.h;
   const wantAnim = animNext && $('anim').checked && !reduceMotion.matches;
@@ -1281,10 +1317,12 @@ function recordVideo() {
     .find((t) => window.MediaRecorder && MediaRecorder.isTypeSupported(t));
   if (!mime || !out.captureStream) { flash(btn, 'No disponible'); return; }
   recording = true; const label = btn.textContent; btn.textContent = 'Grabando…'; btn.disabled = true;
-  const rec = new MediaRecorder(out.captureStream(30), { mimeType: mime, videoBitsPerSecond: 8e6 });
+  const stream = out.captureStream(30);
+  const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 8e6 });
   const chunks = [];
   rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
   rec.onstop = () => {
+    stream.getTracks().forEach((t) => t.stop()); // cierra la captura del canvas
     saveBlob(new Blob(chunks, { type: mime }), fileBase() + (mime.includes('mp4') ? '.mp4' : '.webm'));
     recording = false; btn.textContent = label; btn.disabled = false;
   };
@@ -1326,6 +1364,8 @@ function buildUI() {
       <span style="display:inline-block;width:32px;height:32px;border-radius:${th.cornerType === 'square' ? 4 : 10}px;background:${th.card};box-shadow:inset 0 0 0 6px ${th.card},inset 0 0 0 30px ${th.dots1};border:3px solid ${border}"></span></div>
       <div class="lbl">${th.name}<small>${th.tag}</small></div>`;
     b.onclick = () => applyTheme(th);
+    // al pasar el ratón o tocar, adelanta la descarga de sus fuentes para que el cambio sea instantáneo
+    b.addEventListener('pointerenter', () => ensureFontCss(themeFonts(th)), { once: true });
     tg.appendChild(b);
   });
   const tags = ['Todos', ...new Set(THEMES.map((th) => th.tag))];
@@ -1366,11 +1406,17 @@ function uploadFile(file) {
   const prog = $('progress'), bar = prog.firstElementChild, info = $('fileInfo');
   prog.hidden = false; bar.style.width = '0'; info.hidden = true;
   const xhr = new XMLHttpRequest();
+  if (file.size > 300 * 1024 * 1024) { prog.hidden = true; showWarn('El archivo supera 300 MB. Súbelo a Drive y usa la pestaña Enlace.'); return; }
   xhr.open('POST', '/api/upload?name=' + encodeURIComponent(file.name));
+  xhr.setRequestHeader('X-QR-Studio', '1');
   xhr.upload.onprogress = (e) => { if (e.lengthComputable) bar.style.width = (e.loaded / e.total * 100) + '%'; };
   xhr.onload = () => {
     prog.hidden = true;
-    if (xhr.status !== 200) { showWarn('No se pudo subir el archivo.'); return; }
+    if (xhr.status !== 200) {
+      let msg = 'No se pudo subir el archivo.';
+      try { msg = JSON.parse(xhr.responseText).error || msg; } catch {}
+      showWarn(msg); return;
+    }
     const r = JSON.parse(xhr.responseText);
     state.fileUrl = r.url;
     const isImg = file.type.startsWith('image/');

@@ -4,10 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>QR Studio</title>
-<script>try { if (localStorage.getItem('qr-modo') === 'claro') document.documentElement.classList.add('claro'); } catch (e) {}</script>
+<meta name="description" content="Crea códigos QR con diseño: enlaces, archivos, WiFi y WhatsApp, con estilos y animaciones.">
+<meta name="theme-color" content="#0a0a0f">
+<!-- Política de seguridad: solo código propio; fuentes de Google; nada de plugins ni formularios externos -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<script src="modo.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Audiowide&family=Bangers&family=Cinzel:wght@900&family=Cormorant+Garamond:ital,wght@1,600&family=Creepster&family=Great+Vibes&family=Poiret+One&family=Fredoka:wght@700&family=Inter:wght@400;500;600;700&family=M+PLUS+Rounded+1c:wght@500;800&family=Montserrat:wght@700;800;900&family=Orbitron:wght@700;900&family=Pacifico&family=Permanent+Marker&family=Playfair+Display:ital,wght@0,700;1,700&family=Poppins:wght@600;800&family=Press+Start+2P&family=Righteous&family=Roboto+Flex:opsz,wght@8..144,400..800&family=Space+Mono:wght@700&display=swap" rel="stylesheet">
+<!-- Solo las fuentes de la interfaz; las de cada estilo se cargan al usarlas (app.js) -->
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700;800;900&family=Roboto+Flex:wght@400..800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
