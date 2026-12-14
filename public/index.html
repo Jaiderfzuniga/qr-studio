@@ -7,6 +7,8 @@
 <meta name="description" content="Crea códigos QR con diseño: enlaces, archivos, WiFi y WhatsApp, con estilos y animaciones.">
 <meta name="theme-color" content="#0a0a0f">
 <link rel="icon" href="icono.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icono-192.png">
 <!-- Política de seguridad: solo código propio; fuentes de Google; nada de plugins ni formularios externos -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
@@ -31,6 +33,7 @@
       <span>QR <b>Studio</b></span>
     </a>
     <span class="estado" id="serverState">Comprobando servidor…</span>
+    <button class="btn btn-secundario btn-chico" id="instalar" type="button" hidden>Instalar app</button>
     <button class="icono-redondo" id="modo" type="button" aria-label="Cambiar entre modo claro y oscuro">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>
     </button>
@@ -52,6 +55,11 @@
           <button class="chip tab" data-tab="text">Texto</button>
           <button class="chip tab" data-tab="wifi">WiFi</button>
           <button class="chip tab" data-tab="wa">WhatsApp</button>
+          <button class="chip tab" data-tab="vcard">Contacto</button>
+          <button class="chip tab" data-tab="mail">Correo</button>
+          <button class="chip tab" data-tab="sms">SMS</button>
+          <button class="chip tab" data-tab="geo">Ubicación</button>
+          <button class="chip tab" data-tab="event">Evento</button>
         </div>
 
         <div class="pane active" data-pane="link">
@@ -94,12 +102,69 @@
             <label class="etiqueta">Mensaje<input class="campo" id="waMsg" type="text" placeholder="Hola, vengo del QR"></label>
           </div>
         </div>
+
+        <div class="pane" data-pane="vcard">
+          <div class="fila2">
+            <label class="etiqueta">Nombre<input class="campo" id="vcNom" type="text" placeholder="Ana" autocomplete="off"></label>
+            <label class="etiqueta">Apellido<input class="campo" id="vcApe" type="text" placeholder="Gómez" autocomplete="off"></label>
+          </div>
+          <div class="fila2">
+            <label class="etiqueta">Teléfono<input class="campo" id="vcTel" type="tel" placeholder="+57 300 123 4567"></label>
+            <label class="etiqueta">Correo<input class="campo" id="vcMail" type="email" placeholder="ana@tunegocio.com"></label>
+          </div>
+          <div class="fila2">
+            <label class="etiqueta">Negocio<input class="campo" id="vcOrg" type="text" placeholder="Tu negocio"></label>
+            <label class="etiqueta">Cargo<input class="campo" id="vcCargo" type="text" placeholder="Gerente"></label>
+          </div>
+          <div class="fila2">
+            <label class="etiqueta">Página web<input class="campo" id="vcWeb" type="text" placeholder="tunegocio.com"></label>
+            <label class="etiqueta">Dirección<input class="campo" id="vcDir" type="text" placeholder="Calle 18 # 25-30, Pasto"></label>
+          </div>
+          <p class="nota">Al escanearlo, el teléfono ofrece <b>guardar el contacto</b> con todos estos datos.</p>
+        </div>
+
+        <div class="pane" data-pane="mail">
+          <label class="etiqueta">Para<input class="campo" id="mlTo" type="email" placeholder="ventas@tunegocio.com"></label>
+          <label class="etiqueta">Asunto<input class="campo" id="mlSub" type="text" placeholder="Quiero información"></label>
+          <label class="etiqueta">Mensaje<textarea class="campo" id="mlBody" rows="3" placeholder="Hola, vi su código QR y…"></textarea></label>
+        </div>
+
+        <div class="pane" data-pane="sms">
+          <div class="fila2">
+            <label class="etiqueta">Número<input class="campo" id="smsNum" type="tel" placeholder="+57 300 123 4567"></label>
+            <label class="etiqueta">Mensaje<input class="campo" id="smsMsg" type="text" placeholder="Quiero hacer un pedido"></label>
+          </div>
+        </div>
+
+        <div class="pane" data-pane="geo">
+          <label class="etiqueta">Dirección, nombre del lugar o coordenadas
+            <input class="campo" id="geoQ" type="text" placeholder="Parque Nariño, Pasto · o 1.2136, -77.2811" autocomplete="off">
+          </label>
+          <p class="nota">Abre el lugar en <b>Google Maps</b> para ver cómo llegar.</p>
+        </div>
+
+        <div class="pane" data-pane="event">
+          <label class="etiqueta">Nombre del evento<input class="campo" id="evNom" type="text" placeholder="Inauguración de la tienda"></label>
+          <div class="fila2">
+            <label class="etiqueta">Empieza<input class="campo" id="evIni" type="datetime-local"></label>
+            <label class="etiqueta">Termina<input class="campo" id="evFin" type="datetime-local"></label>
+          </div>
+          <label class="etiqueta">Lugar<input class="campo" id="evLugar" type="text" placeholder="Calle 18 # 25-30, Pasto"></label>
+          <p class="nota">Al escanearlo, el teléfono ofrece <b>agregarlo al calendario</b>.</p>
+        </div>
       </article>
 
       <article class="paso">
         <header class="paso-cab"><span class="paso-num">02</span><h2>Estilo</h2></header>
         <div class="chips filtros" id="filtros"></div>
         <div class="themes" id="themes"></div>
+        <h3>Mis diseños</h3>
+        <div class="mis-disenos" id="misDisenos"></div>
+        <form class="guardar-diseno" id="guardarForm">
+          <input class="campo" id="nombreDiseno" type="text" maxlength="30" placeholder="Nombre, p. ej. «Mesas del local»" autocomplete="off">
+          <button class="btn btn-secundario btn-chico" type="submit">Guardar diseño</button>
+        </form>
+        <p class="nota" id="notaDisenos">Guarda tus colores, estilo, textos y logo para usarlos otra vez con un clic. Se guardan solo en este navegador.</p>
       </article>
 
       <article class="paso">
@@ -158,12 +223,33 @@
           <button class="btn-mini" id="replay" type="button" title="Repetir la animación del estilo">▶ Animación</button>
         </div>
         <canvas id="out" width="1200" height="1500"></canvas>
+        <p class="scan" id="scanState" hidden role="status"></p>
         <p class="warn" id="warn" hidden></p>
         <div class="actions">
           <button class="btn btn-panel" id="dlPng">Descargar PNG</button>
+          <button class="btn btn-borde" id="dlPdfToggle" aria-expanded="false" aria-controls="pdfPanel">PDF para imprimir</button>
           <button class="btn btn-borde" id="dlVideo" title="Descarga la animación como video para redes o estados">Video animado</button>
           <button class="btn btn-borde" id="dlSvg">Solo QR · SVG</button>
           <button class="btn btn-borde" id="copy">Copiar</button>
+        </div>
+        <div class="pdf-panel" id="pdfPanel" hidden>
+          <div class="pdf-campos">
+            <label class="etiqueta">Ancho de cada QR
+              <select class="campo" id="pdfCm">
+                <option value="3">3 cm</option><option value="4">4 cm</option><option value="5" selected>5 cm</option>
+                <option value="6">6 cm</option><option value="8">8 cm</option><option value="10">10 cm</option><option value="15">15 cm</option>
+              </select>
+            </label>
+            <label class="etiqueta">Cantidad
+              <select class="campo" id="pdfModo"><option value="uno">Uno solo</option><option value="hoja">Hoja llena</option></select>
+            </label>
+            <label class="etiqueta">Papel
+              <select class="campo" id="pdfPapel"><option value="carta">Carta</option><option value="a4">A4</option></select>
+            </label>
+          </div>
+          <p class="pdf-resumen" id="pdfResumen"></p>
+          <button class="btn btn-panel" id="dlPdf">Descargar PDF</button>
+          <p class="pdf-nota">Al imprimir, elige <b>tamaño real</b> o <b>100 %</b> (no «ajustar a la página») para que salga del tamaño exacto.</p>
         </div>
         <p class="data" id="dataShown"></p>
       </div>

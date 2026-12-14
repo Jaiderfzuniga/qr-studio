@@ -1,9 +1,14 @@
 # QR Studio
 
-Generador de códigos QR con diseño. Pega un enlace, texto, tu WiFi o un WhatsApp, elige un estilo y descarga el QR listo para imprimir.
+Generador de códigos QR con diseño. Pega un enlace, texto, tu WiFi, un WhatsApp o tu tarjeta de contacto, elige un estilo y descarga el QR listo para imprimir.
 
 ## Qué tiene
 
+- **Contenido**: enlace, archivo o imagen, texto, WiFi, WhatsApp, **contacto** (vCard: el teléfono ofrece guardarlo), **correo**, **SMS**, **ubicación** (abre Google Maps) y **evento** (se agrega al calendario).
+- **Comprueba que se pueda escanear**: después de dibujar cada diseño, la página lo lee como un teléfono y avisa «✓ Se puede escanear» o «✗ No se pudo escanear».
+- **PDF para imprimir** en tamaño real (3 a 15 cm), uno solo o una **hoja llena de stickers** con guías de corte, en Carta o A4.
+- **Mis diseños**: guarda tus colores, estilo, textos y logo para usarlos con un clic, y recuerda el último diseño. Se guardan solo en tu navegador.
+- **Instalable como app** en el celular o el PC, y funciona **sin internet**.
 - **27 estilos**: Mi marca (Escudo Digital, Papel, Panel diagonal, Identificar, Proteger, Recuperar, Holograma), Elegante (Mármol y oro, Noir de lujo, Oro rosa, Esmeralda, Botánico, Art Déco, Dorado clásico), Juego, Anime, Minimalista, Cyberpunk, Vaporwave, Terror, Graffiti, Galaxia y Hacker.
 - Título, subtítulo, 19 tipografías, forma de puntos y esquinas, colores, degradado y logo en el centro.
 - **Animación al crear según el estilo**: barrido diagonal, escaneo holográfico, destello dorado, lluvia de pétalos, pop kawaii, impacto manga, glitch, píxel a píxel, hiperespacio, pergamino, parpadeo de terror, spray y lluvia de código.
@@ -44,4 +49,4 @@ public/        página (HTML, CSS, JS) — es lo que se publica
 server.js      servidor local para la subida de archivos
 ```
 
-Usa [qr-code-styling](https://github.com/kozakdenys/qr-code-styling) (MIT) para dibujar el código.
+Usa [qr-code-styling](https://github.com/kozakdenys/qr-code-styling) (MIT) para dibujar el código y [jsQR](https://github.com/cozmo/jsQR) (Apache 2.0) para comprobar que se lea.

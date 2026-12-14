@@ -228,6 +228,44 @@ input[type=color]::-moz-color-swatch { border: 0; border-radius: 50%; }
 .warn { margin: 0; max-width: 460px; padding: 10px 16px; border-radius: 16px; background: #ffb020; color: #14131a; font-weight: 700; font-size: 14px; text-align: center; }
 .data { margin: 0; max-width: 460px; color: var(--panel-suave); font-size: 13px; text-align: center; word-break: break-all; }
 
+/* ¿se puede escanear? */
+.scan {
+  margin: 0; max-width: 460px; padding: 8px 18px; border-radius: 20px; border: 2px solid var(--panel-suave);
+  color: var(--panel-suave); font: 800 14px var(--display); text-align: center;
+}
+.scan.ok { border-color: #0b7640; background: #0b7640; color: #fff; }
+.scan.medio { border-color: #ffb020; background: #ffb020; color: #14131a; }
+.scan.mal { border-color: #c62828; background: #c62828; color: #fff; }
+
+/* PDF para imprimir */
+.pdf-panel { align-self: stretch; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 18px; border: 3px solid var(--panel-texto); border-radius: 22px; }
+.pdf-campos { align-self: stretch; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.pdf-panel .etiqueta { margin: 0; font-size: 13px; }
+.pdf-panel .campo { min-height: 44px; padding: 0 14px; border-color: var(--panel-texto); color: var(--panel-texto); font-size: 15px; }
+.pdf-panel .campo option { background: var(--panel); color: var(--panel-texto); }
+.pdf-resumen { margin: 0; font: 800 15px var(--display); }
+.pdf-nota { margin: 0; color: var(--panel-suave); font-size: 13px; text-align: center; }
+
+/* Mis diseños */
+.mis-disenos { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; }
+.mis-disenos:empty { display: none; }
+.diseno { position: relative; }
+.diseno-abrir {
+  width: 100%; display: flex; flex-direction: column; gap: 6px; padding: 6px; border: 2px solid var(--linea); border-radius: 14px;
+  background: transparent; color: var(--texto); font: 700 12px var(--sans); cursor: pointer; transition: border-color .15s ease, transform .12s ease;
+}
+.diseno-abrir:hover { border-color: var(--borde); }
+.diseno-abrir:active { transform: scale(.97); }
+.diseno-abrir img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 9px; }
+.diseno-abrir span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.diseno-borrar {
+  position: absolute; top: -6px; right: -6px; width: 26px; height: 26px; border: 0; border-radius: 50%;
+  background: var(--tinta); color: var(--tinta-texto); font: 900 16px/1 var(--sans); cursor: pointer;
+}
+.guardar-diseno { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+.guardar-diseno .campo { flex: 1 1 220px; width: auto; min-height: 42px; font-size: 15px; }
+.guardar-diseno .btn { flex: none; }
+
 @media (min-width: 720px) { .estado { display: inline-flex; } }
 @media (max-width: 1000px) {
   .layout { grid-template-columns: 1fr; }
@@ -236,6 +274,7 @@ input[type=color]::-moz-color-swatch { border: 0; border-radius: 50%; }
 }
 @media (max-width: 520px) {
   .fila2 { grid-template-columns: 1fr; }
+  .pdf-campos { grid-template-columns: 1fr 1fr; }
   .paso { padding: 18px 16px; }
   .fantasma { top: 130px; }
 }

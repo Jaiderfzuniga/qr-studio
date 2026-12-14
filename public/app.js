@@ -181,8 +181,64 @@ function buildData() {
       const m = $('waMsg').value.trim();
       return `https://wa.me/${n}${m ? '?text=' + encodeURIComponent(m) : ''}`;
     }
+    case 'vcard': {
+      // vCard 3.0: el teléfono ofrece guardar el contacto
+      const v = (id) => $(id).value.trim();
+      const esc = (s) => s.replace(/([\\;,])/g, '\\$1').replace(/\r?\n/g, '\\n');
+      const nom = v('vcNom'), ape = v('vcApe'), org = v('vcOrg');
+      if (!nom && !ape && !org) return '';
+      let web = v('vcWeb'); if (web && !/^[a-z][a-z0-9+.-]*:/i.test(web)) web = 'https://' + web;
+      const L = ['BEGIN:VCARD', 'VERSION:3.0', `N:${esc(ape)};${esc(nom)};;;`, `FN:${esc([nom, ape].filter(Boolean).join(' ') || org)}`];
+      if (org) L.push('ORG:' + esc(org));
+      if (v('vcCargo')) L.push('TITLE:' + esc(v('vcCargo')));
+      if (v('vcTel')) L.push('TEL;TYPE=CELL:' + v('vcTel').replace(/[^\d+]/g, ''));
+      if (v('vcMail')) L.push('EMAIL:' + esc(v('vcMail')));
+      if (web) L.push('URL:' + esc(web));
+      if (v('vcDir')) L.push('ADR;TYPE=WORK:;;' + esc(v('vcDir')) + ';;;;');
+      L.push('END:VCARD');
+      return L.join('\n');
+    }
+    case 'mail': {
+      const to = $('mlTo').value.trim(); if (!to) return '';
+      const q = [['subject', $('mlSub').value.trim()], ['body', $('mlBody').value.trim()]]
+        .filter(([, x]) => x).map(([k, x]) => k + '=' + encodeURIComponent(x)).join('&');
+      return `mailto:${to}${q ? '?' + q : ''}`;
+    }
+    case 'sms': {
+      const n = $('smsNum').value.replace(/[^\d+]/g, ''); if (!n) return '';
+      return `SMSTO:${n}:${$('smsMsg').value.trim()}`;
+    }
+    case 'geo': {
+      const q = $('geoQ').value.trim(); if (!q) return '';
+      return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q);
+    }
+    case 'event': {
+      const nom = $('evNom').value.trim(), ini = $('evIni').value; if (!nom || !ini) return '';
+      // hora local "flotante" (sin zona): el calendario la toma tal cual en el teléfono
+      const fmt = (d) => d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0') + 'T' +
+        String(d.getHours()).padStart(2, '0') + String(d.getMinutes()).padStart(2, '0') + '00';
+      const a = new Date(ini), fin = $('evFin').value ? new Date($('evFin').value) : null;
+      const b = fin && fin > a ? fin : new Date(a.getTime() + 3600e3);
+      const esc = (s) => s.replace(/([\\;,])/g, '\\$1');
+      const L = ['BEGIN:VEVENT', 'SUMMARY:' + esc(nom), 'DTSTART:' + fmt(a), 'DTEND:' + fmt(b)];
+      if ($('evLugar').value.trim()) L.push('LOCATION:' + esc($('evLugar').value.trim()));
+      L.push('END:VEVENT');
+      return L.join('\n');
+    }
   }
   return '';
+}
+// texto corto para «{enlace}» en el subtítulo (nunca la contraseña del WiFi ni el vCard crudo)
+function dataLabel(data, placeholder) {
+  if (!placeholder) {
+    const t = {
+      vcard: () => [$('vcNom').value, $('vcApe').value].join(' ').trim() || $('vcOrg').value.trim(),
+      mail: () => $('mlTo').value.trim(), sms: () => $('smsNum').value.trim(), geo: () => $('geoQ').value.trim(),
+      event: () => $('evNom').value.trim(), wifi: () => 'WiFi ' + $('ssid').value,
+    }[state.tab];
+    if (t) return t().slice(0, 40);
+  }
+  return domainOf(data) || data.slice(0, 40);
 }
 
 function opts() {
@@ -199,7 +255,9 @@ async function makeQR(data, o, size, type = 'canvas') {
   const cornerDot = { 'square': 'square', 'extra-rounded': 'dot', 'dot': 'dot', 'rounded': 'square' }[o.cornerType];
   const qr = new QRCodeStyling({
     width: size, height: size, type, data, margin: 0,
-    qrOptions: { errorCorrectionLevel: state.logo ? 'H' : 'Q' },
+    // con logo hace falta la máxima corrección; con mucho contenido (p. ej. un contacto) se baja un nivel
+    // para que los cuadritos salgan más grandes y se lea mejor
+    qrOptions: { errorCorrectionLevel: state.logo ? 'H' : data.length > 120 ? 'M' : 'Q' },
     dotsOptions: o.grad
       ? { type: o.dotType, gradient: { type: 'linear', rotation: Math.PI / 4, colorStops: [{ offset: 0, color: o.dots1 }, { offset: 1, color: o.dots2 }] } }
       : { type: o.dotType, color: o.dots1 },
@@ -1050,7 +1108,7 @@ async function render() {
   await loadFonts(o);
   if (id !== renderId) { bmp.close(); return; }
 
-  const sub = o.sub.replace('{enlace}', domainOf(data) || data.slice(0, 40));
+  const sub = o.sub.replace('{enlace}', dataLabel(data, placeholder));
   const L = buildLayers(o, bmp, qrSize, sub);
   bmp.close(); // libera la memoria de la imagen del QR (ya está copiada en las capas)
   state.layers = L;
@@ -1069,8 +1127,58 @@ async function render() {
   else if (c < 3) msgs.push('Poco contraste entre los puntos y el fondo del QR: puede fallar al escanear.');
   showWarn(msgs.join(' '));
   $('dataShown').textContent = placeholder ? '' : 'Contenido: ' + (data.length > 140 ? data.slice(0, 140) + '…' : data);
+  updatePdfSummary();
+  saveLast();
+  if (placeholder) $('scanState').hidden = true;
+  else scheduleScan(L, data, id);
 }
 function showWarn(m) { const w = $('warn'); w.hidden = !m; w.textContent = m; }
+
+// ---------- ¿se puede escanear? ----------
+// Después de dibujar, la página «escanea» el diseño completo (con decoraciones y logo) como lo haría un teléfono.
+let jsqrP = null, scanTimer = 0;
+function loadJsQR() {
+  return jsqrP || (jsqrP = new Promise((res, rej) => {
+    const s = document.createElement('script'); s.src = 'vendor/jsQR.js';
+    s.onload = () => (window.jsQR ? res(window.jsQR) : rej());
+    s.onerror = () => { jsqrP = null; rej(); };
+    document.head.appendChild(s);
+  }));
+}
+function setScan(cls, txt) { const el = $('scanState'); el.hidden = false; el.className = 'scan ' + cls; el.textContent = txt; }
+function scheduleScan(L, data, id) {
+  clearTimeout(scanTimer);
+  setScan('', 'Comprobando si se puede escanear…');
+  scanTimer = setTimeout(() => scanDesign(L, data, id), 350);
+}
+// Recorta el QR con un margen amplio, como lo encuadra la cámara del teléfono: si una decoración
+// se mete en el código se nota, pero los adornos lejanos del fondo no confunden al lector.
+function tryDecode(jsQR, L, out) {
+  const r = L.rect, m = r.s * .3;
+  const sx = Math.max(0, r.x - m), sy = Math.max(0, r.y - m);
+  const sw = Math.min(L.w, r.x + r.s + m) - sx, sh = Math.min(L.h, r.y + r.s + m) - sy;
+  const w = out || Math.round(sw), h = Math.round(sh * w / sw);
+  const c = layer(w, h), k = c.getContext('2d', { willReadFrequently: true });
+  k.fillStyle = '#fff'; k.fillRect(0, 0, w, h); k.drawImage(L.final, sx, sy, sw, sh, 0, 0, w, h);
+  const res = jsQR(k.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: 'dontInvert' });
+  return res ? res.data : null;
+}
+async function scanDesign(L, data, id) {
+  let jsQR;
+  try { jsQR = await loadJsQR(); } catch { $('scanState').hidden = true; return; }
+  if (id !== renderId) return;
+  // con acentos o emojis la codificación puede variar entre lectores: basta con que se lea
+  const same = (r) => r !== null && (r === data || /[^\x00-\x7f]/.test(data));
+  const small = tryDecode(jsQR, L, 420);          // como una foto de teléfono a distancia normal
+  if (id !== renderId) return;
+  if (same(small)) return setScan('ok', '✓ Se puede escanear');
+  await new Promise((r) => setTimeout(r));        // deja respirar la página entre intentos
+  if (id !== renderId) return;
+  const big = tryDecode(jsQR, L);
+  if (same(big)) return setScan('medio', '✓ Se escanea, pero no lo imprimas muy pequeño');
+  if (big !== null || small !== null) return setScan('mal', '✗ Se lee otro contenido: revisa el texto');
+  setScan('mal', '✗ No se pudo escanear: sube el contraste, apaga las decoraciones o achica el logo');
+}
 
 // ---------- capas: fondo + QR + decoración/textos ----------
 function layer(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
@@ -1336,6 +1444,160 @@ function recordVideo() {
 }
 function saveBlob(b, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 3000); }
 
+// ---------- PDF para imprimir (tamaño real o hoja de stickers) ----------
+const PAPEL = { carta: [612, 792], a4: [595.28, 841.89] }; // en puntos (1 pt = 1/72")
+const PT_CM = 72 / 2.54, MARGEN = 1 * PT_CM, SEP = 0.4 * PT_CM;
+const fmtCm = (n) => (Math.round(n * 10) / 10).toString().replace('.', ',');
+function pdfLayout() {
+  const L = state.layers, ar = L ? L.h / L.w : H / W;
+  const cm = +$('pdfCm').value, w = cm * PT_CM, h = w * ar;
+  const [pw, ph] = PAPEL[$('pdfPapel').value];
+  const fits = w <= pw - 2 * MARGEN && h <= ph - 2 * MARGEN;
+  let cols = 1, rows = 1;
+  if ($('pdfModo').value === 'hoja' && fits) {
+    cols = Math.floor((pw - 2 * MARGEN + SEP) / (w + SEP));
+    rows = Math.floor((ph - 2 * MARGEN + SEP) / (h + SEP));
+  }
+  const gw = cols * w + (cols - 1) * SEP, gh = rows * h + (rows - 1) * SEP;
+  const x0 = (pw - gw) / 2, top = ph - (ph - gh) / 2, cells = [];
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) cells.push({ x: x0 + c * (w + SEP), y: top - (r + 1) * h - r * SEP, w, h });
+  return { pw, ph, cells, cm, hcm: cm * ar, fits };
+}
+function updatePdfSummary() {
+  if ($('pdfPanel').hidden) return;
+  const p = pdfLayout(), n = p.cells.length;
+  $('pdfResumen').textContent = p.fits
+    ? `${n === 1 ? '1 QR' : n + ' QR por hoja'} de ${fmtCm(p.cm)} × ${fmtCm(p.hcm)} cm`
+    : 'Ese tamaño no cabe en la hoja: elige uno más pequeño.';
+  $('dlPdf').disabled = !p.fits;
+}
+async function pdfImage(src) {
+  const w = src.width, h = src.height, c = layer(w, h), k = c.getContext('2d', { willReadFrequently: true });
+  k.fillStyle = '#fff'; k.fillRect(0, 0, w, h); k.drawImage(src, 0, 0);
+  if ('CompressionStream' in window) {
+    // sin pérdida: los píxeles tal cual, comprimidos (FlateDecode); los bordes del QR quedan nítidos
+    const px = k.getImageData(0, 0, w, h).data, rgb = new Uint8Array(w * h * 3);
+    for (let i = 0, j = 0; i < px.length; i += 4, j += 3) { rgb[j] = px[i]; rgb[j + 1] = px[i + 1]; rgb[j + 2] = px[i + 2]; }
+    const z = await new Response(new Blob([rgb]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer();
+    return { w, h, filter: 'FlateDecode', bytes: new Uint8Array(z) };
+  }
+  const b = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.95));
+  return { w, h, filter: 'DCTDecode', bytes: new Uint8Array(await b.arrayBuffer()) };
+}
+function buildPdf(img, lay) {
+  const enc = new TextEncoder(), parts = [], offs = [];
+  let len = 0;
+  const add = (x) => { const b = typeof x === 'string' ? enc.encode(x) : x; parts.push(b); len += b.length; };
+  const obj = (n, body) => { offs[n] = len; add(`${n} 0 obj\n`); body(); add('\nendobj\n'); };
+  const f = (n) => n.toFixed(2);
+  let cs = '';
+  for (const c of lay.cells) {
+    cs += `q ${f(c.w)} 0 0 ${f(c.h)} ${f(c.x)} ${f(c.y)} cm /Im0 Do Q\n`;
+    // guía de corte punteada y suave alrededor de cada sticker
+    if (lay.cells.length > 1) cs += `q 0.75 G 0.4 w [2 2] 0 d ${f(c.x)} ${f(c.y)} ${f(c.w)} ${f(c.h)} re S Q\n`;
+  }
+  add('%PDF-1.4\n%âãÏÓ\n');
+  obj(1, () => add('<< /Type /Catalog /Pages 2 0 R >>'));
+  obj(2, () => add('<< /Type /Pages /Kids [3 0 R] /Count 1 >>'));
+  obj(3, () => add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${f(lay.pw)} ${f(lay.ph)}] /Resources << /XObject << /Im0 5 0 R >> >> /Contents 4 0 R >>`));
+  obj(4, () => { add(`<< /Length ${enc.encode(cs).length} >>\nstream\n`); add(cs); add('\nendstream'); });
+  obj(5, () => {
+    add(`<< /Type /XObject /Subtype /Image /Width ${img.w} /Height ${img.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /${img.filter} /Length ${img.bytes.length} >>\nstream\n`);
+    add(img.bytes); add('\nendstream');
+  });
+  const xref = len;
+  add('xref\n0 6\n0000000000 65535 f \n' + offs.slice(1).map((o) => String(o).padStart(10, '0') + ' 00000 n \n').join(''));
+  add(`trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  return new Blob(parts, { type: 'application/pdf' });
+}
+async function downloadPdf() {
+  const btn = $('dlPdf'), lay = pdfLayout();
+  if (!state.layers || !lay.fits) return;
+  btn.disabled = true; const t = btn.textContent; btn.textContent = 'Generando…';
+  try {
+    const img = await pdfImage(state.layers.final);
+    const tipo = lay.cells.length > 1 ? `hoja-${lay.cells.length}` : 'uno';
+    saveBlob(buildPdf(img, lay), `${fileBase()}-${$('pdfCm').value}cm-${tipo}.pdf`);
+  } catch (e) { showWarn('No se pudo crear el PDF en este navegador. Descarga el PNG.'); }
+  btn.textContent = t; btn.disabled = false;
+}
+
+// ---------- mis diseños (se guardan solo en este navegador) ----------
+const LS_LAST = 'qr-ultimo', LS_SAVED = 'qr-disenos', MAX_SAVED = 12;
+function lsGet(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } }
+function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } }
+function snapshot() {
+  return { theme: state.theme.id, o: opts(), anim: $('anim').checked, logo: state.logo, logoSize: $('logoSize').value };
+}
+function applySnapshot(s, anim = true) {
+  const th = THEMES.find((t) => t.id === s.theme) || THEMES[0], o = s.o || {};
+  state.theme = th;
+  COLOR_KEYS.forEach((k) => ($(k).value = /^#[0-9a-f]{6}$/i.test(o[k] || '') ? o[k] : th[k]));
+  $('grad').checked = !!o.grad; $('frame').checked = o.frame !== false; $('deco').checked = o.deco !== false;
+  $('anim').checked = s.anim !== false;
+  $('font').value = FONTS[o.font] ? o.font : th.font;
+  $('textScale').value = o.scale || 1;
+  $('title').value = typeof o.title === 'string' ? o.title : th.title;
+  $('sub').value = typeof o.sub === 'string' ? o.sub : th.sub;
+  setChip('dotType', DOT_TYPES.some(([v]) => v === o.dotType) ? o.dotType : th.dotType);
+  setChip('cornerType', CORNER_TYPES.some(([v]) => v === o.cornerType) ? o.cornerType : th.cornerType);
+  state.logo = typeof s.logo === 'string' && s.logo.startsWith('data:image/') ? s.logo : null;
+  $('logoSize').value = s.logoSize || 0.3;
+  $('logoClear').hidden = $('logoSizeWrap').hidden = !state.logo;
+  document.querySelectorAll('.theme').forEach((b) => b.classList.toggle('active', b.dataset.id === th.id));
+  schedule(anim);
+}
+// recuerda el último diseño para la próxima visita (sin el contenido: puede haber contraseñas de WiFi)
+let lastTimer = 0;
+function saveLast() {
+  clearTimeout(lastTimer);
+  lastTimer = setTimeout(() => { const s = snapshot(); if (!lsSet(LS_LAST, s)) lsSet(LS_LAST, { ...s, logo: null }); }, 400);
+}
+function thumbOf(c) {
+  const t = layer(96, Math.round(96 * c.height / c.width)), k = t.getContext('2d');
+  k.drawImage(c, 0, 0, t.width, t.height);
+  return t.toDataURL('image/jpeg', 0.75);
+}
+function renderSaved() {
+  const box = $('misDisenos'), list = lsGet(LS_SAVED, []);
+  box.textContent = '';
+  list.forEach((d, i) => {
+    const card = document.createElement('div'); card.className = 'diseno';
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'diseno-abrir'; b.title = 'Usar este diseño';
+    if (typeof d.thumb === 'string' && d.thumb.startsWith('data:image/')) { const im = new Image(); im.src = d.thumb; im.alt = ''; b.append(im); }
+    const s = document.createElement('span'); s.textContent = d.name; b.append(s);
+    b.onclick = () => applySnapshot(d.snap);
+    const x = document.createElement('button'); x.type = 'button'; x.className = 'diseno-borrar'; x.textContent = '×';
+    x.setAttribute('aria-label', `Borrar el diseño «${d.name}»`);
+    x.onclick = () => {
+      if (!confirm(`¿Borrar el diseño «${d.name}»?`)) return;
+      const l = lsGet(LS_SAVED, []); l.splice(i, 1); lsSet(LS_SAVED, l); renderSaved();
+    };
+    card.append(b, x); box.append(card);
+  });
+}
+function saveDesign(e) {
+  e.preventDefault();
+  if (!state.layers) return;
+  const list = lsGet(LS_SAVED, []);
+  const name = $('nombreDiseno').value.trim() || `Diseño ${list.length + 1}`;
+  const item = { name, snap: snapshot(), thumb: thumbOf(state.layers.final) };
+  const next = [item, ...list.filter((d) => d.name !== name)].slice(0, MAX_SAVED);
+  if (!lsSet(LS_SAVED, next)) { showWarn('No hay espacio para guardar más: borra algún diseño o usa un logo más liviano.'); return; }
+  $('nombreDiseno').value = '';
+  renderSaved();
+  flash(e.submitter || $('guardarForm').querySelector('button'), '¡Guardado!');
+}
+
+// ---------- app instalable y sin internet ----------
+function wirePwa() {
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
+  let ev = null; const b = $('instalar');
+  addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); ev = e; b.hidden = false; });
+  b.onclick = async () => { if (!ev) return; ev.prompt(); try { await ev.userChoice; } catch {} ev = null; b.hidden = true; };
+  addEventListener('appinstalled', () => (b.hidden = true));
+}
+
 // ---------- UI ----------
 function applyTheme(th) {
   state.theme = th;
@@ -1393,7 +1655,7 @@ function buildUI() {
     schedule(true);
   });
   document.querySelectorAll('.controls input, .controls select, .controls textarea').forEach((el) => {
-    if (el.type === 'file' || el.id === 'anim') return;
+    if (el.type === 'file' || el.id === 'anim' || el.id === 'nombreDiseno') return;
     // el contenido anima al terminar de escribir; estilos y colores se ven al instante
     el.addEventListener('input', () => (el.closest('.pane') ? schedule(true, 700) : schedule()));
   });
@@ -1433,10 +1695,17 @@ function uploadFile(file) {
   xhr.onerror = () => { prog.hidden = true; showWarn('Servidor no disponible. Abre «Iniciar QR Studio.bat».'); };
   xhr.send(file);
 }
-function setLogo(file) {
-  const fr = new FileReader();
-  fr.onload = () => { state.logo = fr.result; $('logoClear').hidden = false; $('logoSizeWrap').hidden = false; schedule(); };
-  fr.readAsDataURL(file);
+async function setLogo(file) {
+  const done = (url) => { state.logo = url; $('logoClear').hidden = false; $('logoSizeWrap').hidden = false; schedule(); };
+  try {
+    // se reduce a 400 px: en el QR ocupa menos de eso, y así el diseño guardado pesa poco
+    const bmp = await createImageBitmap(file), k = Math.min(1, 400 / Math.max(bmp.width, bmp.height));
+    const c = layer(Math.round(bmp.width * k), Math.round(bmp.height * k));
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); bmp.close();
+    done(c.toDataURL('image/png'));
+  } catch {
+    const fr = new FileReader(); fr.onload = () => done(fr.result); fr.readAsDataURL(file); // p. ej. SVG
+  }
 }
 
 function wireFiles() {
@@ -1460,6 +1729,14 @@ function wireActions() {
     try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': b })]); flash($('copy'), '¡Copiado!'); }
     catch { flash($('copy'), 'No disponible'); }
   });
+  $('dlPdfToggle').onclick = () => {
+    const p = $('pdfPanel'); p.hidden = !p.hidden;
+    $('dlPdfToggle').setAttribute('aria-expanded', String(!p.hidden));
+    updatePdfSummary();
+  };
+  ['pdfCm', 'pdfModo', 'pdfPapel'].forEach((id) => ($(id).onchange = updatePdfSummary));
+  $('dlPdf').onclick = downloadPdf;
+  $('guardarForm').onsubmit = saveDesign;
 }
 function flash(btn, txt) { const t = btn.textContent; btn.textContent = txt; setTimeout(() => (btn.textContent = t), 1400); }
 
@@ -1480,7 +1757,8 @@ async function checkServer() {
   }
 }
 
-buildUI(); wireFiles(); wireActions(); checkServer();
-applyTheme(THEMES[0]);
+buildUI(); wireFiles(); wireActions(); wirePwa(); checkServer(); renderSaved();
+const last = lsGet(LS_LAST, null);
+if (last && last.theme) applySnapshot(last); else applyTheme(THEMES[0]);
 document.fonts.ready.then(() => schedule(true));
 })();
